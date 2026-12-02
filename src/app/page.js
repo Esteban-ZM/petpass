@@ -2,9 +2,10 @@
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { supabase } from "../lib/supabase";
-
+import CarnetUploader from "../components/CarnetUploader";
 const MapaLugares = dynamic(() => import("../components/MapaLugares"), {
   ssr: false,
+  
   loading: () => (
     <div className="w-full h-60 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-xs text-slate-500">
       Cargando mapa interactivo... 🗺️
@@ -602,7 +603,7 @@ export default function AppMascotas() {
 
           <main className="p-4 pb-24">
             {tabActiva === "pasaporte" && (
-              <div className="space-y-4">
+             <div className="space-y-4">
                 <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 shadow-sm">
                   <div className="flex justify-between items-start">
                     <div className="flex items-center gap-4">
@@ -640,7 +641,26 @@ export default function AppMascotas() {
                   >
                     🪪 Compartir Carnet de Vacunas
                   </button>
-                </div>
+                  
+                  
+
+                <CarnetUploader
+                  pet={mascotas.find((m) => m.id === mascotaActivaId) || mascotas[0]}
+                  userId={sesion?.user?.id}
+                  onUploaded={(path, type) => {
+                    const idActual = mascotaActivaId || mascotas[0]?.id;
+                    setMascotas((prev) =>
+                      prev.map((m) =>
+                        m.id === idActual
+                          ? { ...m, carnet_url: path, carnet_tipo: type }
+                          : m
+                      )
+                    );
+                  }}
+                />
+                  </div>
+
+                
 
                 <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
                   <p className="text-xs font-bold text-amber-700 uppercase">Próximo Recordatorio</p>
@@ -710,26 +730,26 @@ export default function AppMascotas() {
                     Registrar aplicación hoy (calcula refuerzo automático):
                   </label>
                   <div className="flex flex-col sm:flex-row gap-2 w-full">
-                    <select
-                      value={catalogoSeleccionadoId}
-                      onChange={(e) => setCatalogoSeleccionadoId(e.target.value)}
-                      className="w-full sm:flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    >
-                      <option value="">Selecciona del catálogo...</option>
-                      {catalogoFiltrado.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.nombre}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="submit"
-                      disabled={guardando}
-                      className="w-full sm:w-auto shrink-0 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold px-4 py-2.5 rounded-xl transition"
-                    >
-                      {guardando ? "..." : "+ Guardar"}
-                    </button>
-                  </div>
+                <select
+                  value={catalogoSeleccionadoId}
+                  onChange={(e) => setCatalogoSeleccionadoId(e.target.value)}
+                  className="w-full sm:flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  <option value="">Selecciona del catálogo...</option>
+                  {catalogoFiltrado.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.nombre}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  disabled={guardando}
+                  className="w-full sm:w-auto shrink-0 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold px-4 py-2.5 rounded-xl transition"
+                >
+                  {guardando ? "..." : "+ Guardar"}
+                </button>
+              </div>
                 </form>
 
                 <div className="space-y-2">
