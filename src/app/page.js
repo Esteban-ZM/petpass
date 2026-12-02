@@ -709,11 +709,11 @@ export default function AppMascotas() {
                   <label className="text-xs font-bold text-slate-600 block">
                     Registrar aplicación hoy (calcula refuerzo automático):
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2 w-full">
                     <select
                       value={catalogoSeleccionadoId}
                       onChange={(e) => setCatalogoSeleccionadoId(e.target.value)}
-                      className="flex-1 text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-800"
+                      className="w-full sm:flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     >
                       <option value="">Selecciona del catálogo...</option>
                       {catalogoFiltrado.map((item) => (
@@ -725,7 +725,7 @@ export default function AppMascotas() {
                     <button
                       type="submit"
                       disabled={guardando}
-                      className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold px-4 py-2 rounded-xl cursor-pointer"
+                      className="w-full sm:w-auto shrink-0 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold px-4 py-2.5 rounded-xl transition"
                     >
                       {guardando ? "..." : "+ Guardar"}
                     </button>
