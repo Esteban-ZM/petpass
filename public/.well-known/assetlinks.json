@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.tumascota.petpass",
+      "sha256_cert_fingerprints": [
+        "5D:FE:3B:42:5E:98:46:87:83:F7:E1:6C:FD:CB:8E:98:FB:37:30:19:16:C0:1D:6C:15:45:2D:5A:DB:3A:F1:AD"
+      ]
+    }
+  }
+]
