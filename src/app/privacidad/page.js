@@ -35,7 +35,7 @@ export default function PoliticaPrivacidad() {
         <p className="text-sm leading-relaxed text-slate-700">
           Puedes editar o eliminar los perfiles y documentos de tus mascotas directamente desde la aplicación en cualquier momento. Si deseas solicitar la eliminación completa de tu cuenta y todos los registros asociados, escribe a{" "}
           <a href="mailto:tu-correo@ejemplo.com" className="text-emerald-600 font-medium underline">
-            tu-correo@ejemplo.com
+            estebanzuluaga9808@gmail.com
           </a>{" "}
           y procesaremos tu solicitud en un plazo máximo de 5 días hábiles.
         </p>
