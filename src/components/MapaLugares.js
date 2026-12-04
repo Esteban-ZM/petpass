@@ -1,143 +1,166 @@
 "use client";
-import { useEffect, useRef } from "react";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
 
-export default function MapaLugares({
-  lugares,
-  lugarActivo,
-  ubicacionUsuario,
-  onBuscarUbicacion,
-  buscandoGPS,
-}) {
-  const mapContainerRef = useRef(null);
-  const mapInstanceRef = useRef(null);
-  const markersLayerRef = useRef(null);
-  const userMarkerRef = useRef(null);
+import { useState, useCallback, useEffect } from "react";
+import { GoogleMap, useJsApiLoader, Marker, InfoWindow } from "@react-google-maps/api";
 
-  // Inicializar el mapa una sola vez
+const libraries = ["places"];
+const containerStyle = { width: "100%", height: "450px", borderRadius: "16px" };
+const defaultCenter = { lat: 4.581, lng: -74.217 };
+
+export default function MapaLugares() {
+  const { isLoaded } = useJsApiLoader({
+    id: "google-map-script",
+    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,
+    libraries,
+  });
+
+  const [mapInstance, setMapInstance] = useState(null);
+  const [center, setCenter] = useState(defaultCenter);
+  const [lugares, setLugares] = useState([]);
+  const [seleccionado, setSeleccionado] = useState(null);
+  const [categoria, setCategoria] = useState("veterinary_care");
+
+  // Detectar GPS del dispositivo
   useEffect(() => {
-    if (!mapContainerRef.current || mapInstanceRef.current) return;
-
-    const centroInicial =
-      lugares.length > 0
-        ? [Number(lugares[0].latitud), Number(lugares[0].longitud)]
-        : [4.5794, -74.2144];
-
-    const map = L.map(mapContainerRef.current).setView(centroInicial, 15);
-
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap",
-    }).addTo(map);
-
-    markersLayerRef.current = L.layerGroup().addTo(map);
-    mapInstanceRef.current = map;
-
-    return () => {
-      map.remove();
-      mapInstanceRef.current = null;
-    };
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setCenter({
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          });
+        },
+        () => console.warn("Usando ubicación predeterminada.")
+      );
+    }
   }, []);
 
-  // Actualizar los pines de los lugares
+  // Consultar la nueva Places API (New) en un radio de 5 km
+  const buscarLugares = useCallback(
+    async (tipo) => {
+      if (!window.google) return;
+      try {
+        const { Place, SearchNearbyRankPreference } = await window.google.maps.importLibrary("places");
+
+        const request = {
+          fields: ["id", "displayName", "location", "formattedAddress", "rating"],
+          locationRestriction: {
+            center: center,
+            radius: 5000, // 5 km alrededor
+          },
+          includedPrimaryTypes: [tipo],
+          maxResultCount: 20,
+          rankPreference: SearchNearbyRankPreference.POPULARITY,
+        };
+
+        const { places } = await Place.searchNearby(request);
+        setLugares(places || []);
+      } catch (error) {
+        console.error("Error consultando Places API (New):", error);
+        setLugares([]);
+      }
+    },
+    [center]
+  );
+
   useEffect(() => {
-    if (!mapInstanceRef.current || !markersLayerRef.current) return;
-
-    markersLayerRef.current.clearLayers();
-
-    const obtenerEmoji = (categoria) => {
-      if (categoria === "veterinaria") return "🏥";
-      if (categoria === "restaurante") return "🍽️";
-      return "🌳";
-    };
-
-    lugares.forEach((lugar) => {
-      const lat = Number(lugar.latitud);
-      const lng = Number(lugar.longitud);
-      if (isNaN(lat) || isNaN(lng)) return;
-
-      const iconoPersonalizado = L.divIcon({
-        className: "custom-pin",
-        html: `<div style="background:#ffffff;border:2px solid #059669;border-radius:9999px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 3px 8px rgba(0,0,0,0.25);">${obtenerEmoji(
-          lugar.categoria
-        )}</div>`,
-        iconSize: [34, 34],
-        iconAnchor: [17, 17],
-      });
-
-      const marker = L.marker([lat, lng], { icon: iconoPersonalizado });
-      marker.bindPopup(`
-        <div style="font-family:sans-serif;min-width:160px;">
-          <strong style="font-size:13px;color:#0f172a;">${lugar.nombre}</strong>
-          <p style="margin:4px 0 0;font-size:11px;color:#475569;">📍 ${lugar.direccion || ""}</p>
-          ${
-            lugar.distanciaTexto
-              ? `<p style="margin:4px 0 0;font-size:11px;font-weight:bold;color:#059669;">🚶 A \${lugar.distanciaTexto}</p>`
-              : ""
-          }
-          ${
-            lugar.es_24_horas
-              ? '<span style="display:inline-block;margin-top:4px;background:#fee2e2;color:#b91c1c;font-size:10px;font-weight:bold;padding:2px 6px;border-radius:6px;">🚨 24 Horas</span>'
-              : ""
-          }
-        </div>
-      `);
-
-      marker.addTo(markersLayerRef.current);
-    });
-  }, [lugares]);
-
-  // Dibujar marcador azul del usuario y centrar cámara al activar GPS
-  useEffect(() => {
-    if (!mapInstanceRef.current || !ubicacionUsuario) return;
-
-    const { lat, lng } = ubicacionUsuario;
-
-    if (userMarkerRef.current) {
-      userMarkerRef.current.remove();
+    if (isLoaded && mapInstance) {
+      buscarLugares(categoria);
     }
+  }, [isLoaded, mapInstance, categoria, center, buscarLugares]);
 
-    const iconoUsuario = L.divIcon({
-      className: "user-gps-pin",
-      html: `<div style="position:relative;width:22px;height:22px;display:flex;align-items:center;justify-content:center;">
-               <div style="position:absolute;width:22px;height:22px;background:rgba(37,99,235,0.25);border-radius:9999px;"></div>
-               <div style="width:12px;height:12px;background:#2563eb;border:2px solid #ffffff;border-radius:9999px;box-shadow:0 2px 5px rgba(0,0,0,0.3);"></div>
-             </div>`,
-      iconSize: [22, 22],
-      iconAnchor: [11, 11],
-    });
-
-    userMarkerRef.current = L.marker([lat, lng], { icon: iconoUsuario })
-      .addTo(mapInstanceRef.current)
-      .bindPopup("<strong style='font-family:sans-serif;font-size:12px;'>📍 Tu ubicación actual</strong>")
-      .openPopup();
-
-    mapInstanceRef.current.flyTo([lat, lng], 15, { duration: 0.9 });
-  }, [ubicacionUsuario]);
-
-  // Centrar cuando el usuario toca una tarjeta de la lista
-  useEffect(() => {
-    if (!mapInstanceRef.current || !lugarActivo) return;
-    const lat = Number(lugarActivo.latitud);
-    const lng = Number(lugarActivo.longitud);
-    if (!isNaN(lat) && !isNaN(lng)) {
-      mapInstanceRef.current.flyTo([lat, lng], 16, { duration: 0.8 });
-    }
-  }, [lugarActivo]);
+  if (!isLoaded) {
+    return (
+      <div className="w-full h-60 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500 text-sm">
+        Cargando Google Maps... 🗺️
+      </div>
+    );
+  }
 
   return (
-    <div className="relative w-full h-60 rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
-      <div ref={mapContainerRef} className="w-full h-full z-0" />
+    <div className="w-full space-y-3">
+      {/* Filtros rápidos por tipo de lugar */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => { setSeleccionado(null); setCategoria("veterinary_care"); }}
+          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
+            categoria === "veterinary_care"
+              ? "bg-emerald-600 text-white shadow-sm"
+              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+          }`}
+        >
+          🏥 Veterinarias ({categoria === "veterinary_care" ? lugares.length : ""})
+        </button>
+        <button
+          type="button"
+          onClick={() => { setSeleccionado(null); setCategoria("pet_store"); }}
+          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
+            categoria === "pet_store"
+              ? "bg-emerald-600 text-white shadow-sm"
+              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+          }`}
+        >
+          🦴 Tiendas de mascotas
+        </button>
+        <button
+          type="button"
+          onClick={() => { setSeleccionado(null); setCategoria("park"); }}
+          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
+            categoria === "park"
+              ? "bg-emerald-600 text-white shadow-sm"
+              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+          }`}
+        >
+          🌳 Parques
+        </button>
+      </div>
 
-      <button
-        type="button"
-        onClick={onBuscarUbicacion}
-        disabled={buscandoGPS}
-        className="absolute bottom-3 right-3 z-[400] bg-white hover:bg-slate-50 active:scale-95 text-slate-800 border border-slate-200 text-xs font-bold px-3 py-2 rounded-xl shadow-md flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60"
+      {/* Mapa interactivo */}
+      <GoogleMap
+        mapContainerStyle={containerStyle}
+        center={center}
+        zoom={14}
+        onLoad={(map) => setMapInstance(map)}
       >
-        <span>{buscandoGPS ? "⏳" : "🎯"}</span>
-        {buscandoGPS ? "Ubicando..." : "Mi ubicación"}
-      </button>
+        {/* Ubicación del usuario */}
+        <Marker position={center} title="Tu ubicación" />
+
+        {/* Marcadores encontrados */}
+        {lugares.map((lugar) => (
+          <Marker
+            key={lugar.id}
+            position={lugar.location}
+            onClick={() => setSeleccionado(lugar)}
+          />
+        ))}
+
+        {/* Tarjeta de detalles */}
+        {seleccionado && (
+          <InfoWindow
+            position={seleccionado.location}
+            onCloseClick={() => setSeleccionado(null)}
+          >
+            <div className="p-1 max-w-xs text-slate-800">
+              <h3 className="font-bold text-sm">{seleccionado.displayName}</h3>
+              <p className="text-xs text-slate-600 mt-1">{seleccionado.formattedAddress}</p>
+              {seleccionado.rating && (
+                <p className="text-xs font-medium mt-1">⭐ {seleccionado.rating} / 5</p>
+              )}
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+                  seleccionado.displayName
+                )}&destination_place_id=${seleccionado.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-block mt-2 text-xs text-blue-600 font-semibold underline"
+              >
+                Cómo llegar en Google Maps
+              </a>
+            </div>
+          </InfoWindow>
+        )}
+      </GoogleMap>
     </div>
   );
 }
